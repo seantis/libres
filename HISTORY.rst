@@ -1,6 +1,9 @@
 Changelog
 ---------
 
+1.5.1 (01.12.2026)
+~~~~~~~~~~~~~~~~~~~
+
 - Fixes performance regression in `reserved_slots_by_range`.
   This also fixes a small potential issue where the used quota
   could still be wrong in some cases.
