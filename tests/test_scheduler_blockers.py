@@ -247,6 +247,78 @@ def test_add_blocker_blocking_resources(
     assert len(reserved) == 3
 
 
+def test_reserved_slots_by_range_starting_before_range(
+    scheduler: Scheduler,
+    blocked_scheduler: Scheduler
+) -> None:
+
+    # a single reserved slot spanning the whole allocation, which
+    # starts well before the range we're going to query
+    scheduler.allocate(
+        (datetime(2011, 1, 1, 8), datetime(2011, 1, 1, 17)),
+        partly_available=False
+    )
+    token = scheduler.reserve(
+        'test@example.org',
+        (datetime(2011, 1, 1, 8), datetime(2011, 1, 1, 17))
+    )
+    scheduler.approve_reservations(token)
+    scheduler.commit()
+
+    allocation, = blocked_scheduler.allocate(
+        (datetime(2011, 1, 1, 10), datetime(2011, 1, 1, 11))
+    )
+
+    reserved, blocked = blocked_scheduler.reserved_slots_by_range(
+        allocation.start,
+        allocation.end
+    )
+    # 1 hour / 5 min = 12
+    assert len(reserved) == 12
+    assert set(reserved.values()) == {1}
+    assert not blocked
+
+    result = list(blocked_scheduler.allocations_with_availability_by_range(
+        allocation.start,
+        allocation.end
+    ))
+    assert len(result) == 1
+    assert result[0][0] == allocation
+    assert result[0][1] == 0.0
+
+
+def test_reserved_slots_by_range_clamps_used_factor(
+    scheduler: Scheduler,
+    blocked_scheduler: Scheduler
+) -> None:
+
+    # fully reserve an allocation with a quota on the blocking resource
+    scheduler.allocate(
+        (datetime(2011, 1, 1, 10), datetime(2011, 1, 1, 11)),
+        quota=2
+    )
+    for _ in range(2):
+        token = scheduler.reserve(
+            'test@example.org',
+            (datetime(2011, 1, 1, 10), datetime(2011, 1, 1, 11))
+        )
+        scheduler.approve_reservations(token)
+    scheduler.commit()
+
+    allocation, = blocked_scheduler.allocate(
+        (datetime(2011, 1, 1, 10), datetime(2011, 1, 1, 11))
+    )
+
+    reserved, blocked = blocked_scheduler.reserved_slots_by_range(
+        allocation.start,
+        allocation.end
+    )
+    # every slot is used by both mirrors, but the factor is clamped
+    assert len(reserved) == 12
+    assert set(reserved.values()) == {1}
+    assert not blocked
+
+
 def test_change_reason(scheduler: Scheduler) -> None:
     # block multiple allocations
     dates = (

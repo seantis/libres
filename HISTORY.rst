@@ -1,6 +1,11 @@
 Changelog
 ---------
 
+- Fixes performance regression in `reserved_slots_by_range`.
+  This also fixes a small potential issue where the used quota
+  could still be wrong in some cases.
+  [Daverball]
+
 1.5.0 (24.11.2026)
 ~~~~~~~~~~~~~~~~~~~
 

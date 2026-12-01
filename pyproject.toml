@@ -40,13 +40,6 @@ dependencies = [
 [project.urls]
 Repository = "http://github.com/seantis/libres"
 
-[tool.setuptools.package-data]
-libres = ["py.typed"]
-
-[tool.setuptools.dynamic]
-version = {attr = "libres.__version__"}
-readme = {file = ["README.rst", "HISTORY.rst"]}
-
 [dependency-groups]
 ruff = [
     "ruff",
@@ -90,6 +83,13 @@ dev = [
     {include-group = "test"},
     {include-group = "lint"},
 ]
+
+[tool.setuptools.package-data]
+libres = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = {attr = "libres.__version__"}
+readme = {file = ["README.rst", "HISTORY.rst"]}
 
 [tool.pytest.ini_options]
 log_level = "INFO"
@@ -325,7 +325,7 @@ docstring-code-line-length = "dynamic"
 
 [tool.tox]
 requires = ["tox>=4.21"]
-envlist = [
+env_list = [
     "3.11",
     "3.12",
     "3.13",

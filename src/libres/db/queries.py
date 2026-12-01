@@ -163,30 +163,32 @@ class Queries(ContextServicesMixin):
             type_coerce(end, UTCDateTime),
             timedelta(minutes=rasterizer.MIN_RASTER)
         ).table_valued(column('slot', UTCDateTime)).render_derived()
-        # NOTE: For some reason Postgres will create duplicate rows
-        #       for this query when joining against the time series
-        #       so we use a DISTINCT query before grouping, so none
-        #       of the reserved slots is counted more than once for
-        #       the same slot.
-        all_reserved_slots = self.session.query(
+        reserved_slots = self.session.query(
             ReservedSlot.source_type,
-            ReservedSlot.resource,
             slot_series.c.slot,
-            case(
-                (Allocation.mirror_of == resource, 1 / func.greatest(
-                    1,
-                    Allocation.quota
-                )),
-                # if a time slot is blocked via a blocking resource
-                # then the whole time slot is used up regardless of
-                # the blocking resource's quota, since we disallow
-                # sharing the same slot between resources.
-                else_=1
+            func.least(
+                # clamp usage at 1.0
+                1,
+                func.sum(case(
+                    (Allocation.mirror_of == resource, 1 / func.greatest(
+                        1,
+                        Allocation.quota
+                    )),
+                    # if a time slot is blocked via a blocking resource
+                    # then the whole time slot is used up regardless of
+                    # the blocking resource's quota, since we disallow
+                    # sharing the same slot between resources.
+                    else_=1
+                ))
             ).label('used_factor')
+        ).filter(
+            # pre-filter slots for faster joins
+            ReservedSlot.start <= end,
+            ReservedSlot.end > start,
         ).join(
             Allocation,
             and_(
-                Allocation.resource == ReservedSlot.resource,
+                Allocation.id == ReservedSlot.allocation_id,
                 Allocation.mirror_of.in_({resource, *blocking_resources}),
             )
         ).join(
@@ -197,20 +199,10 @@ class Queries(ContextServicesMixin):
             ),
         ).order_by(
             ReservedSlot.source_type,
-            slot_series.c.slot,
-            ReservedSlot.resource
-        ).distinct().subquery()
-        reserved_slots = self.session.query(
-            all_reserved_slots.c.source_type,
-            all_reserved_slots.c.slot,
-            func.least(
-                # clamp usage at 1.0
-                1,
-                func.sum(all_reserved_slots.c.used_factor)
-            ).label('used_factor')
+            slot_series.c.slot
         ).group_by(
-            all_reserved_slots.c.source_type,
-            all_reserved_slots.c.slot
+            ReservedSlot.source_type,
+            slot_series.c.slot,
         )
         reserved: dict[datetime, int] = {}
         blocked: set[datetime] = set()
