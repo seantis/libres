@@ -359,6 +359,11 @@ class Scheduler(ContextServicesMixin):
         query = query.filter(
             ReservedSlot.reservation_token == token
         )
+
+        if id is not None:
+            query = query.filter(
+                ReservedSlot.source_id == id
+            )
         query = query.filter(
             ReservedSlot.source_type == 'reservation'
         )
@@ -388,6 +393,10 @@ class Scheduler(ContextServicesMixin):
         query = query.filter(
             ReservedSlot.reservation_token == token
         )
+        if id is not None:
+            query = query.filter(
+                ReservedSlot.source_id == id
+            )
         query = query.filter(
             ReservedSlot.source_type == 'blocker'
         )

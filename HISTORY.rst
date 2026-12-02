@@ -1,6 +1,11 @@
 Changelog
 ---------
 
+- Fixes `allocations_by_reservation` potentially returning too
+  many allocation mirrors if two reservations sharing the same
+  token occupy different mirrors of the same allocation.
+  [Daverball]
+
 1.5.1 (01.12.2026)
 ~~~~~~~~~~~~~~~~~~~
 
